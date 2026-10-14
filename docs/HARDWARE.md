@@ -149,15 +149,17 @@ soldered on the real board). As designed:
 | SCL | GPIO 22 (and level shifter LV2) | Direct, no series part. |
 | SDA | GPIO 21 (and level shifter LV1) | Direct, no series part. |
 | GPIO1 | not connected | Interrupt output, unused. |
-| XSHUT | not connected | Firmware never toggles it (comment in `vl53l0x_driver.cpp`), so the sensor only resets on a power cycle. |
+| XSHUT | **+3V3** | Must be tied high. Measured low when left floating on this breakout (no pull-up), which holds the sensor in reset and it never ACKs at 0x29. Confirmed 2026-10-13: tied to 3.3 V, sensor came up. The firmware never toggles it. |
 
 The ESP32 and the shifter's LV side share the sensor's two I2C nets, so the
 shifter does nothing for the ToF. It exists for the DS1307.
 
-Evidence: netlist `MoodWhisperer2.net` (U2 nodes), the unfinished KiCad
-schematic (VIN wired to +3.3 V, GND wired, SCL/SDA labelled, GPIO1 and XSHUT
-left open), and the driver. **VERIFY** the pin-5 and pin-6 state on the
-physical board, since both would show as bare solder joints.
+Evidence: bench test 2026-10-13. With XSHUT floating the bus scan showed only
+the DS1307 side (0x50, 0x58, 0x68) and nothing at 0x29. With XSHUT tied to
+3.3 V the sensor initialised and ranged. The netlist and the unfinished KiCad
+schematic both left XSHUT open, so they are wrong on this point and the
+netlist has been fixed. **VERIFY** the XSHUT tie is a permanent wire, not a
+jumper.
 
 Firmware:
 
@@ -216,7 +218,7 @@ nine matched.
 
 | Net | Nodes |
 |---|---|
-| +3V3 | U1.J2-1 (3V3), J1.1, U2.1, U4.3 |
+| +3V3 | U1.J2-1 (3V3), J1.1, U2.1, U2.6 (XSHUT), U4.3 |
 | GND | U1.J2-14 (GND), U1.J3-1 (GND), J1.3, J1.11, U2.2, U3.2, U4.4, U4.9, D1.3, D2.3, J2.2 |
 | +5V | J1.10, U3.1, U4.10, D1.1, D2.1, J2.1 |
 | FL_CLK_GPIO18 | U1.J3-9 (IO18), J1.4 |
@@ -230,7 +232,7 @@ nine matched.
 | LED_DOUT | D1.2, D2.4 |
 
 Parts: U1 ESP32 DevKitC 38-pin, J1 VFD connector (Sony CN803, 11 pins),
-U2 VL53L0X breakout (6-pin, pins 5 and 6 on no net), U3 DS1307 breakout, U4 4-channel level shifter,
+U2 VL53L0X breakout (6-pin; XSHUT on +3V3, GPIO1 on no net), U3 DS1307 breakout, U4 4-channel level shifter,
 D1/D2 WS2812B, J2 5 V in.
 
 Not in the netlist: the LGL connector, decoupling, I2C pull-ups,
