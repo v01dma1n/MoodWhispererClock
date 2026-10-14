@@ -1,12 +1,32 @@
 # MoodWhisperer — agent instructions
 
 ## Project
-ESP-IDF firmware for a Sony HT-CT550W VFD (PT6315 controller) turned into
-an NTP clock with mood-driven quotes. See README.md for architecture.
+ESP-IDF firmware for an ESP32 NTP clock on a 16-character LGL Studio VFD
+(it was a Sony HT-CT550W PT6315 panel until 2026-07-29), with mood-driven
+quotes triggered by a presence sensor and two WS2812 "tube glow" LEDs.
+
+Read these before changing code or wiring, in this order:
+- `docs/ARCHITECTURE.md` — layers, tasks, FSM, trigger flow, where to change what.
+- `docs/HARDWARE.md` — pin map, buses, power, condensed netlist, and the
+  list of known discrepancies. It wins over README.md, which is stale
+  (still describes the Sony panel and a GPIO 26 LED pin).
+- `main/vfd_hardware_map.h` — the pins the firmware actually uses.
+
+Netlist: `schematic/from net-list/MoodWhisperer2.net` (hand-written,
+2026-05-01, Sony era, no LGL connector). Use `MoodWhisperer2`, not
+`MoodWhisperer.net`. Don't derive wiring from it without checking
+HARDWARE.md's discrepancy list first.
 
 ## Hardware
-- ESP32-WROOM dev board, wired to the VFD via VSPI (SCK=18, MOSI=23, CS=5).
+- ESP32-WROOM 38-pin dev board. Display: LGL VFD, 3-wire bit-bang on
+  GPIO 23 (CS), 5 (CLK), 18 (SDI). I2C on 21/22 (DS1307 0x68, VL53L0X 0x29).
+  Mood LEDs on GPIO 4. I2C goes through a 4-channel level shifter
+  (LV1 = GPIO21, LV2 = GPIO22) to the 5 V DS1307; the VL53L0X sits on the
+  3.3 V side.
+- Presence sensor: VL53L0X ToF (I2C 0x29), restored 2026-10-13 after a brief
+  PIR experiment. Its patch is outside the repo, see `docs/HARDWARE.md`.
 - Serial port on the host: /dev/ttyUSB0 (adjust if different).
+- Mechanical parts and the OpenSCAD ToF periscope are in `print3d/`.
 
 ## Build / flash / monitor loop
 
@@ -46,8 +66,17 @@ This wipes WiFi credentials — the device will come up in AP mode
 ## Conventions
 - Edit `sdkconfig.defaults`, never `sdkconfig` directly. After editing
   defaults, run `idf.py reconfigure` before the next build.
-- The engine is in `components/esp32_ntp_clock/`. The PT6315 driver is in
-  `components/esp32_ntp_clock_drivers/`. The application is in `main/`.
+- The engine is in `components/esp32_ntp_clock/`. Display and RTC drivers
+  (LGL adapter, PT6315, DS1307, ...) are in `components/esp32_ntp_clock_drivers/`.
+  The raw LGL driver is `components/lgl_vfd_studio/` (plain directory). The
+  application is in `main/`.
+- `esp32_ntp_clock`, `esp32_ntp_clock_drivers` and `esp32_wifi` are git
+  submodules. Edits inside them are committed in their own repos, then
+  bumped here in a separate commit.
+- Changing a pin means editing `main/vfd_hardware_map.h` and
+  `docs/HARDWARE.md` in the same commit.
+- Don't wire or lay out anything from the netlist alone. Check the
+  discrepancy list in `docs/HARDWARE.md` and ask.
 - Base class names (BaseConfig, BaseAccessPointManager, BaseNtpClockApp,
   IBaseClock, IDisplayDriver) are chosen to mirror ESP32NTPClock on
   Arduino. Preserve them when refactoring.
@@ -55,12 +84,17 @@ This wipes WiFi credentials — the device will come up in AP mode
   no marketing words, no "comprehensive solution" phrasing.
 
 ## Known issues / in flight
-- DIG1 top-row annunciator bit mapping is placeholder (marked TODO in
-  sony_vfd_pt6315.cpp). Needs bench bit-walk.
+- README.md still says the mood LEDs are on GPIO 26. They are on GPIO 4.
+- The LGL display connector, glass supply and ESP32 power wiring are not in
+  the netlist. See `docs/HARDWARE.md`.
+- Sony PT6315 only (dormant since the LGL swap): DIG1 top-row annunciator
+  bit mapping is placeholder (marked TODO in sony_vfd_pt6315.cpp). Needs
+  bench bit-walk if the Sony panel ever comes back.
 - NTP timeout with no DS1307 fitted drops the FSM into AP_MODE even when
-  WiFi is up (clock_fsm_manager.cpp, NTP_SYNC case). Bites bench boards
-  without the RTC; consider RUNNING_NORMAL with unsynced time + background
-  NTP retry instead.
+  WiFi is up (clock_fsm_manager.cpp, NTP_SYNC case). With a valid RTC the
+  FSM now goes through NO_WIFI_NOTICE instead, so only bench boards without
+  the RTC are hit. Consider RUNNING_NORMAL with unsynced time + background
+  NTP retry.
 - WiFiConnect() issues esp_wifi_connect() twice per attempt (STA_START
   handler + retry loop in components/esp32_wifi/src/wifi_connector.cpp).
   Harmless in testing but worth deduplicating.
@@ -91,5 +125,3 @@ This wipes WiFi credentials — the device will come up in AP mode
 - Don't touch `.git/` or rewrite history.
 - Don't run `idf.py fullclean` unless a build is genuinely broken —
   full rebuilds cost 2+ minutes.
-EOF
-
