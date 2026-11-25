@@ -1,7 +1,7 @@
 # MoodWhisperer architecture
 
 How the firmware is put together and why. Pins and wiring live in
-[HARDWARE.md](HARDWARE.md). Build and flash steps live in `CLAUDE.md`.
+[HARDWARE.md](HARDWARE.md). Build and flash steps live in `AGENTS.md`.
 
 Drafted 2026-10-13 from the code at HEAD (ToF sensor; a brief PIR experiment
 was reverted the same day).
