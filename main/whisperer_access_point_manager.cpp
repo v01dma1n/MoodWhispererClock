@@ -44,7 +44,7 @@ char s_brightnessBuffer[MAX_PREF_STRING_LEN] = "7";
 // Similarly for fixed mood (stored as int * 100 for NVS portability).
 char s_moodBuffer[MAX_PREF_STRING_LEN] = "0";
 
-// Xtalk compensation rate (Q9.7 MCPS integer; 0 = disabled).
+// Xtalk compensation rate (per-SPAD, 3.13 MCPS integer; 0 = disabled).
 char s_xtalkRateBuffer[MAX_PREF_STRING_LEN] = "0";
 
 // True once the portal form has been built this session. Gates the
@@ -117,7 +117,7 @@ void WhispererAccessPointManager::initializeFormFields() {
     });
 
     _formFields.push_back(FormField{
-        "xtalk_rate", "Glass xtalk rate (0=off, raw Q9.7 value)", false,
+        "xtalk_rate", "Glass xtalk rate (0=off, per-SPAD register value)", false,
         VALIDATION_INTEGER, PREF_STRING,
         { .str_pref = s_xtalkRateBuffer }, nullptr, 0,
     });

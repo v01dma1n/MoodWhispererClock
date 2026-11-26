@@ -341,8 +341,9 @@ uint16_t Vl53l0xDriver::performXtalkCalibration(int samples) {
     // previous boot applied would silently corrupt this measurement.
     writeReg16(Reg::CROSSTALK_COMPENSATION_PEAK_RATE, 0);
 
-    uint32_t sum   = 0;
-    int      valid = 0;
+    uint32_t sum     = 0;
+    uint32_t spadSum = 0;
+    int      valid   = 0;
 
     for (int i = 0; i < samples; ++i) {
         // Stop-variable preamble required before every single-shot trigger.
@@ -363,34 +364,30 @@ uint16_t Vl53l0xDriver::performXtalkCalibration(int samples) {
             LOGERR("Xtalk calibration: sensor not responding — aborting");
             return 0;
         }
-        sum += readReg16(Reg::RESULT_PEAK_SIGNAL_RATE);  // Q9.7 MCPS at 0x1A
+        sum     += readReg16(Reg::RESULT_PEAK_SIGNAL_RATE);  // Q9.7 MCPS at 0x1A
+        spadSum += readReg16(0x16);  // effective SPAD count, 8.8
         ++valid;
         writeReg(Reg::SYSTEM_INTERRUPT_CLEAR, 0x01);
         vTaskDelay(pdMS_TO_TICKS(10));
     }
 
-    uint16_t rate = (valid > 0) ? (uint16_t)(sum / valid) : 0;
-    LOGINF("Xtalk calibration: %d/%d valid samples, rate = %u (Q9.7 MCPS)",
-           valid, samples, (unsigned)rate);
+    // The compensation register wants MCPS *per SPAD* in 3.13 (ST API,
+    // perform_xtalk_calibration). With nothing in front, all of the return
+    // is crosstalk, so it's just total rate / SPAD count. In raw units:
+    // (sum/128) / (spadSum/256) * 8192 = sum * 16384 / spadSum.
+    uint64_t q313 = spadSum ? (static_cast<uint64_t>(sum) * 16384 + spadSum / 2) / spadSum : 0;
+    uint16_t rate = (q313 > 0xFFFF) ? 0xFFFF : static_cast<uint16_t>(q313);
+    LOGINF("Xtalk calibration: %d/%d samples, %.2f MCPS over %.1f SPADs, "
+           "per-SPAD reg value = %u",
+           valid, samples,
+           valid ? sum / 128.0f / valid : 0.0f,
+           valid ? spadSum / 256.0f / valid : 0.0f,
+           (unsigned)rate);
     return rate;
 }
 
-void Vl53l0xDriver::applyXtalkCompensation(uint16_t rateMcps) {
-    // Register 0x20 is FixPoint 3.13 (ST API: FIXPOINT1616TOFIXPOINT313),
-    // not Q9.7 like the RESULT_PEAK_SIGNAL_RATE we calibrate from. Convert
-    // (<<6) and clamp: 3.13 tops out at ~8 MCPS — cover glass reflecting
-    // more than that cannot be fully compensated in hardware and needs an
-    // optical fix (light-barrier gasket between sensor and glass).
-    uint32_t q313 = (uint32_t)rateMcps << 6;
-    if (q313 > 0xFFFF) {
-        LOGERR("Xtalk %u Q9.7 (%.1f MCPS) exceeds the ~8 MCPS compensation "
-               "ceiling — clamping. Ranging through this glass will stay "
-               "degraded until the optical path improves.",
-               (unsigned)rateMcps, rateMcps / 128.0f);
-        q313 = 0xFFFF;
-    }
-    writeReg16(Reg::CROSSTALK_COMPENSATION_PEAK_RATE, (uint16_t)q313);
-    LOGINF("Xtalk compensation %s (%.1f MCPS, reg=0x%04X)",
-           rateMcps ? "enabled" : "disabled",
-           rateMcps / 128.0f, (unsigned)q313);
+void Vl53l0xDriver::applyXtalkCompensation(uint16_t perSpadQ313) {
+    writeReg16(Reg::CROSSTALK_COMPENSATION_PEAK_RATE, perSpadQ313);
+    LOGINF("Xtalk compensation %s (per-SPAD reg=%u)",
+           perSpadQ313 ? "enabled" : "disabled", (unsigned)perSpadQ313);
 }

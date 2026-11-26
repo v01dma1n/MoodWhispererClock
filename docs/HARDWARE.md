@@ -140,16 +140,22 @@ everything attached.
 ### ToF wiring (to restore)
 
 The breakout has six pins: VIN, GND, SCL, SDA, GPIO1, XSHUT (all six are
-soldered on the real board). As designed:
+soldered on the real board). As designed, with the sensor cable colours
+(watch out, brown is ground and black is SCL):
 
-| Breakout pin | Goes to | Notes |
-|---|---|---|
-| VIN | +3V3 | Powered from 3.3 V, not 5 V. Same rail as the level shifter LV pin. |
-| GND | GND | |
-| SCL | GPIO 22 (and level shifter LV2) | Direct, no series part. |
-| SDA | GPIO 21 (and level shifter LV1) | Direct, no series part. |
-| GPIO1 | not connected | Interrupt output, unused. |
-| XSHUT | **+3V3** | Must be tied high. Measured low when left floating on this breakout (no pull-up), which holds the sensor in reset and it never ACKs at 0x29. Confirmed 2026-10-13: tied to 3.3 V, sensor came up. The firmware never toggles it. |
+| Breakout pin | Wire | Goes to | Notes |
+|---|---|---|---|
+| VIN | red | +3V3 | Powered from 3.3 V, not 5 V. Same rail as the level shifter LV pin. |
+| GND | brown | GND | |
+| SCL | black | GPIO 22 (and level shifter LV2) | Direct, no series part. |
+| SDA | white | GPIO 21 (and level shifter LV1) | Direct, no series part. |
+| GPIO1 | | not connected | Interrupt output, unused. |
+| XSHUT | none | **+3V3** | Must be tied high. Measured low when left floating on this breakout (no pull-up), which holds the sensor in reset and it never ACKs at 0x29. Confirmed 2026-10-13: tied to 3.3 V, sensor came up. The firmware never toggles it. |
+
+The four-wire cable (red, brown, black, white) will end in a 4-pin male
+plug that goes into a 6-pin socket on the board. Pin order is the same as on the
+breakout: 1 VIN (red), 2 GND (brown), 3 SCL (black), 4 SDA (white).
+Position 5 (GPIO1, unused) is used to key the plug so it only fits one way.
 
 The ESP32 and the shifter's LV side share the sensor's two I2C nets, so the
 shifter does nothing for the ToF. It exists for the DS1307.
@@ -158,8 +164,8 @@ Evidence: bench test 2026-10-13. With XSHUT floating the bus scan showed only
 the DS1307 side (0x50, 0x58, 0x68) and nothing at 0x29. With XSHUT tied to
 3.3 V the sensor initialised and ranged. The netlist and the unfinished KiCad
 schematic both left XSHUT open, so they are wrong on this point and the
-netlist has been fixed. **VERIFY** the XSHUT tie is a permanent wire, not a
-jumper.
+netlist has been fixed. The tie is made out at the sensor end, so XSHUT has
+no wire of its own in the cable. **VERIFY** it is soldered, not a jumper.
 
 Firmware:
 
@@ -170,6 +176,14 @@ Firmware:
 - Glass crosstalk compensation: a portal toggle triggers a 50-sample
   calibration on the next normal boot and stores the rate in NVS (`xtalkRate`,
   Q9.7 MCPS). The sensor sits behind cover glass, hence the compensation.
+- `xtalkRate` is a **per-SPAD** rate (3.13 MCPS, the register's own format),
+  per ST's `perform_xtalk_calibration`. Before 2026-11-25 the firmware wrote
+  the total rate, which overcorrected and broke ranging; rerun the
+  calibration rather than reusing an old number. Calibrate with the plate
+  mounted and nothing in front. Without it, the plate's own return (about
+  1.7 MCPS at 20-35 mm) pulled readings short and they stalled near 430 mm.
+  Calibrated with the fix, through the plate: readings ok to about 1 m, out of
+  range past that (bench, 2026-11-25).
 - Mechanical: sits behind a porcelain keyhole cover plate at the end of a
   printed pipe ("periscope"). The sensor window is not on the line through
   the mounting holes. Measured about 2.3 mm to the side on the real board

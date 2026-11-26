@@ -124,6 +124,6 @@ void WhispererPreferences::dumpPreferences() {
     LOGDBG("Pref=%s: %s", KEY_OWM_KEY,      config.owmApiKey[0] ? "(set)" : "(empty)");
     LOGDBG("Pref=%s: %s", KEY_OWM_CITY,     config.owmCity);
     LOGDBG("Pref=%s: %s", KEY_TRIGGER_MODE, config.triggerMode);
-    LOGDBG("Pref=%s: %d (Q9.7 MCPS)", KEY_XTALK_RATE,  (int)config.xtalkRate);
+    LOGDBG("Pref=%s: %d (per-SPAD 3.13)", KEY_XTALK_RATE,  (int)config.xtalkRate);
     LOGDBG("Pref=%s: %s", KEY_XTALK_CALIB, config.xtalkCalibPending ? "pending" : "no");
 }

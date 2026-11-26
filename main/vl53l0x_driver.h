@@ -22,16 +22,16 @@ public:
     uint16_t lastSignalRateQ97() const { return _lastSignalRate; }
 
     // Glass crosstalk calibration.  Call after init(), before startContinuous().
-    // Fires `samples` single-shot measurements and returns the averaged peak signal
-    // rate (Q9.7 MCPS) — the glass reflection the sensor sees with no target present.
+    // Fires `samples` single-shot measurements with no target present and
+    // returns the cover reflection as a per-SPAD rate, FixPoint 3.13 MCPS.
     // Store the returned value in NVS and pass it to applyXtalkCompensation() on
     // every subsequent boot.
     uint16_t performXtalkCalibration(int samples = 50);
 
-    // Write `rateMcps` to CROSSTALK_COMPENSATION_PEAK_RATE_MCPS (0x20).
+    // Write the per-SPAD rate to CROSSTALK_COMPENSATION_PEAK_RATE_MCPS (0x20).
     // A non-zero value enables hardware subtraction; zero disables it.
     // Call after init(), before startContinuous().
-    void     applyXtalkCompensation(uint16_t rateMcps);
+    void     applyXtalkCompensation(uint16_t perSpadQ313);
 
 private:
     i2c_port_t _port;
