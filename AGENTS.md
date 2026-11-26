@@ -102,11 +102,6 @@ This wipes WiFi credentials — the device will come up in AP mode
 - WiFiConnect() issues esp_wifi_connect() twice per attempt (STA_START
   handler + retry loop in components/esp32_wifi/src/wifi_connector.cpp).
   Harmless in testing but worth deduplicating.
-- Home-network context (2026-07-14): the irhome RT-AC3200 refuses 802.11
-  auth (status 1, Broadcom IE) to ALL new 2.4 GHz clients — suspected nvram
-  exhaustion, masked by its nightly 4 AM reboot. Bench work uses the irlab
-  AP (NETGEAR, 2.4 GHz only, AP mode on the main LAN). reason=202 against
-  irhome is the router, not this firmware.
 
 ## Resolved (kept for crash-signature reference)
 - Core 1 idle-task panic (PC=0, InstrFetchProhibited): PS.EXCM=1, A1/A3 in
