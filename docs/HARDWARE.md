@@ -173,6 +173,10 @@ Firmware:
   10 Hz.
 - A distance change of 300 mm (`DISTANCE_CHANGE_THRESHOLD_MM`) from a slow
   baseline triggers a quote, with a 30 s cooldown (`QUOTE_COOLDOWN_MS`).
+- Trigger mode `presence` ignores that baseline: anything at 60 to 800 mm for
+  three readings lights the LEDs, then after 1.5 s quotes using the distance at
+  that point (30 s between quotes). 3 s with nothing there cools the LEDs back
+  to slow breathing.
 - Glass crosstalk compensation: a portal toggle triggers a 50-sample
   calibration on the next normal boot and stores the rate in NVS (`xtalkRate`,
   Q9.7 MCPS). The sensor sits behind cover glass, hence the compensation.

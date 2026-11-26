@@ -101,6 +101,26 @@ void MoodLeds::update() {
         _brightness = MAX_BRIGHTNESS * (0.5f + 0.5f * sinf(_geigerPhase));
         apply = true;
         break;
+
+    case State::COOLING:
+        // Exponential, like a filament: quick drop, long dim tail.
+        _brightness *= COOL_DECAY;
+        if (_brightness < COOL_DONE) {
+            _brightness  = 0.0f;
+            _geigerPhase = 3.14159f * 1.5f;  // trough, so breathing rises from dark
+            _state       = State::GEIGER_BREATHE;
+        }
+        apply = true;
+        break;
+
+    case State::WARMING:
+        _brightness += (1.0f - _brightness) * WARM_RATE;
+        if (_brightness > 0.99f) {
+            _brightness = 1.0f;
+            _state      = State::LIT;
+        }
+        apply = true;
+        break;
     }
     if (apply) applyBrightness();
     xSemaphoreGive(_mutex);
@@ -156,6 +176,20 @@ void MoodLeds::setFull() {
     xSemaphoreGive(_mutex);
 }
 
+void MoodLeds::warmUp() {
+    xSemaphoreTake(_mutex, portMAX_DELAY);
+    _state = State::WARMING;
+    xSemaphoreGive(_mutex);
+}
+
+void MoodLeds::coolToBreathing(float freqHz) {
+    xSemaphoreTake(_mutex, portMAX_DELAY);
+    _geigerFreqHz = freqHz;
+    _coolFrom     = std::max(_brightness, COOL_DONE);
+    _state        = State::COOLING;
+    xSemaphoreGive(_mutex);
+}
+
 void MoodLeds::setWarn() {
     xSemaphoreTake(_mutex, portMAX_DELAY);
     _brightness = WARN_BRIGHTNESS;
@@ -183,6 +217,12 @@ void MoodLeds::applyBrightness() {
     auto r = (uint8_t)(GLOW_R * _brightness);
     auto g = (uint8_t)(GLOW_G * _brightness);
     auto b = (uint8_t)(GLOW_B * _brightness);
+    if (_state == State::COOLING) {
+        // Redden as it cools: green and blue die off ahead of red.
+        float heat = std::min(1.0f, _brightness / _coolFrom);
+        g = (uint8_t)(g * std::sqrt(heat));
+        b = (uint8_t)(b * heat);
+    }
     for (int i = 0; i < _count; ++i) {
         led_strip_set_pixel(_strip, i, r, g, b);
     }

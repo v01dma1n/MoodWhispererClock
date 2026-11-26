@@ -30,6 +30,10 @@ public:
     void setFull();                        // instant 100% (far-range quote)
     bool isGeigerBreathing() const;
 
+    // Presence mode
+    void warmUp();                      // ramp from wherever we are to full
+    void coolToBreathing(float freqHz); // fade out like a cooling tube, then breathe
+
     void update();            // advance by one step — call at 50 Hz
 
 private:
@@ -40,11 +44,12 @@ private:
     uint32_t _throbTick    = 0;
     float    _geigerFreqHz = 0.5f;
     float    _geigerPhase  = 0.0f;  // radians
+    float    _coolFrom     = 1.0f;  // brightness when cooling began
 
     enum class State {
         IDLE, FADE_IN, LIT, FADE_OUT,
         WARN, OVERLOAD_RAMP, OVERLOAD_THROB,
-        GEIGER_BREATHE
+        GEIGER_BREATHE, COOLING, WARMING
     } _state = State::IDLE;
 
     static constexpr float FADE_IN_STEP      = 1.0f / 100.0f;  // 2 s at 50 Hz
@@ -55,6 +60,9 @@ private:
     static constexpr float THROB_MIN         = 0.6f;
     static constexpr float THROB_MAX         = 1.0f;
     static constexpr float UPDATE_RATE_HZ    = 50.0f;
+    static constexpr float COOL_DECAY        = 0.97f;          // per tick, ~3 s to dark
+    static constexpr float COOL_DONE         = 0.01f;
+    static constexpr float WARM_RATE         = 0.05f;          // per tick, ~1.5 s to full
 
     void applyBrightness();
 };

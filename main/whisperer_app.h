@@ -106,11 +106,19 @@ private:
     bool  _geigerRunning    = false;  // true once breathing has started
     float _geigerFreqHz     = 0.2f;   // last frequency handed to MoodLeds
 
+    // Presence state. Breathing start is shared with Geiger (_geigerRunning).
+    bool    _presenceHere       = false;
+    int     _presenceHits       = 0;    // consecutive in-range readings
+    int64_t _presenceLastSeenMs = 0;
+    int64_t _presenceArrivedMs  = 0;
+    bool    _presenceQuoteDue   = false; // waiting for them to settle
+
     void refreshMoodProvider();
     void onDistanceReading(int mm);
     void onDistanceReadingThermal(int mm);
     void onDistanceReadingGeiger(int mm);
     void onGeigerNoTarget();
+    void onDistanceReadingPresence(int mm);
     void triggerDistanceQuote(int distanceMm);
     static float moodFromDistance(int mm);
 

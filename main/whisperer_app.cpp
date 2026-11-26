@@ -239,6 +239,7 @@ void WhispererApp::loop() {
     if (_inQuoteMode && !_fadingOut &&
         _thermalPhase == ThermalPhase::NONE &&
         std::strcmp(_appPrefs.config.triggerMode, "geiger") != 0 &&
+        std::strcmp(_appPrefs.config.triggerMode, "presence") != 0 &&
         !_displayManager->isAnimationRunning()) {
         _fadingOut = true;
         _moodLeds.startFadeOut();
@@ -256,12 +257,14 @@ void WhispererApp::loop() {
 
     const bool isGeiger = (std::strcmp(_appPrefs.config.triggerMode, "geiger") == 0);
 
-    // Start LED breathing once we first enter RUNNING_NORMAL in geiger mode.
-    if (isGeiger && !_geigerRunning &&
+    const bool isPresence = (std::strcmp(_appPrefs.config.triggerMode, "presence") == 0);
+
+    // Start LED breathing once we first enter RUNNING_NORMAL.
+    if ((isGeiger || isPresence) && !_geigerRunning &&
         _fsmManager && _fsmManager->isInState("RUNNING_NORMAL")) {
         _geigerRunning = true;
         _moodLeds.startGeiger(0.2f);  // frequency updated on first distance reading
-        LOGINF("Geiger: LED breathing started");
+        LOGINF("LED breathing started");
     }
 
     // Quote animation ended → resume breathing.
@@ -271,6 +274,14 @@ void WhispererApp::loop() {
         _moodLeds.startGeiger(0.2f);  // frequency snaps to current distance on next tick
         LOGINF("Geiger: quote done — breathing resumed (cooldown %lld s)",
                QUOTE_COOLDOWN_MS / 1000);
+    }
+
+    // Presence mode quote ended: stay lit if they're still there, else breathe.
+    if (isPresence && _inQuoteMode && !_displayManager->isAnimationRunning()) {
+        _inQuoteMode        = false;
+        _lastQuoteTriggerMs = (int64_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+        if (!_presenceHere) _moodLeds.coolToBreathing(0.2f);
+        LOGINF("Presence: quote done");
     }
 
     // ---- Thermal Overload mode phase transitions --------------------------------
@@ -340,6 +351,12 @@ void WhispererApp::pollDistance() {
 }
 
 void WhispererApp::onDistanceReading(int mm) {
+    // Presence needs the no-target readings too, to notice someone leaving.
+    if (std::strcmp(_appPrefs.config.triggerMode, "presence") == 0) {
+        onDistanceReadingPresence(mm);
+        return;
+    }
+
     // Out of range / no target (the 8190/8191 sentinel, -1 timeout, beyond
     // 2 m, or under 60 mm, which is the cover plate reflecting back when
     // there's nothing in front of it). In geiger mode, ease the breathing
@@ -505,6 +522,72 @@ void WhispererApp::onDistanceReadingGeiger(int mm) {
     } else {
         _lastStableDistanceMm = (int)(_lastStableDistanceMm * 0.98f + mm * 0.02f);
     }
+}
+
+// --- Presence mode -----------------------------------------------------------
+// No baseline: something is either in range or it isn't.
+
+static constexpr int     PRESENCE_MIN_MM   = 60;    // below this is the cover plate
+static constexpr int     PRESENCE_MAX_MM   = 800;
+static constexpr int     PRESENCE_MOOD_LO  = 100;   // gloomiest
+static constexpr int     PRESENCE_MOOD_HI  = 800;   // most upbeat
+static constexpr int     PRESENCE_HITS     = 3;     // ~0.3 s, rides out strays
+static constexpr int64_t PRESENCE_GONE_MS  = 3000;
+static constexpr int64_t PRESENCE_SETTLE_MS = 1500; // let them walk up first
+
+void WhispererApp::onDistanceReadingPresence(int mm) {
+    if (!_geigerRunning) return;   // not in RUNNING_NORMAL yet
+
+    int64_t nowMs = (int64_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+
+    if (mm < PRESENCE_MIN_MM || mm > PRESENCE_MAX_MM) {
+        _presenceHits = 0;
+        if (_presenceHere && nowMs - _presenceLastSeenMs >= PRESENCE_GONE_MS) {
+            _presenceHere     = false;
+            _presenceQuoteDue = false;
+            LOGINF("Presence: left");
+            // A running quote keeps the LEDs lit; loop() restarts breathing.
+            if (!_inQuoteMode) _moodLeds.coolToBreathing(0.2f);
+        }
+        return;
+    }
+
+    _presenceLastSeenMs = nowMs;
+    if (!_presenceHere) {
+        if (++_presenceHits < PRESENCE_HITS) return;
+        _presenceHere      = true;
+        _presenceArrivedMs = nowMs;
+        _presenceQuoteDue  = true;
+        LOGINF("Presence: arrived at %d mm", mm);
+        _moodLeds.warmUp();
+        return;
+    }
+
+    // Quote once they've been around a bit, using where they are now.
+    if (!_presenceQuoteDue || nowMs - _presenceArrivedMs < PRESENCE_SETTLE_MS) return;
+    _presenceQuoteDue = false;
+
+    if (_inQuoteMode) return;
+    if (_lastQuoteTriggerMs > 0 && nowMs - _lastQuoteTriggerMs < QUOTE_COOLDOWN_MS) {
+        LOGINF("Presence: quoted recently, LEDs only");
+        return;
+    }
+
+    float t = (float)(mm - PRESENCE_MOOD_LO) / (PRESENCE_MOOD_HI - PRESENCE_MOOD_LO);
+    float mood = std::max(-1.0f, std::min(1.0f, 2.0f * t - 1.0f));
+    _moodProvider = std::make_unique<FixedMoodProvider>(mood);
+    _quotes       = std::make_unique<QuoteManager>(_moodProvider.get(), nullptr, 0, 10);
+    const char* q = _quotes->pickQuote();
+    if (!q || !*q) return;
+    std::strncpy(s_quoteBuffer, q, sizeof(s_quoteBuffer) - 1);
+    s_quoteBuffer[sizeof(s_quoteBuffer) - 1] = '\0';
+
+    // Animation first, flag second: loop() ends the quote as soon as it sees
+    // the flag with no animation running.
+    _displayManager->setAnimation(
+        std::make_unique<ScrollingTextAnimation>(s_quoteBuffer, 250, false));
+    _inQuoteMode = true;
+    LOGINF("Presence: quote at %d mm (mood %.2f)", mm, mood);
 }
 
 // Maps distance in mm to mood in [-1.0, +1.0].

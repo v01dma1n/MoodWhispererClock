@@ -22,7 +22,7 @@ struct WhispererConfig : public BaseConfig {
     int32_t fixedMoodTimes100;               // -100..+100
     char    owmApiKey[MAX_PREF_STRING_LEN];   // OpenWeatherMap API key (leave empty to disable)
     char    owmCity[MAX_PREF_STRING_LEN];     // e.g. "Warsaw,PL"
-    char    triggerMode[MAX_PREF_STRING_LEN]; // "classic" | "thermal"
+    char    triggerMode[MAX_PREF_STRING_LEN]; // "classic" | "thermal" | "geiger" | "presence"
     int32_t xtalkRate;         // glass crosstalk, per-SPAD 3.13 MCPS; 0 = disabled
     bool    xtalkCalibPending; // set via portal → run calibration on next normal boot
 };
