@@ -340,15 +340,12 @@ void WhispererApp::pollDistance() {
 }
 
 void WhispererApp::onDistanceReading(int mm) {
-    // Ignore readings below 60 mm — spurious glass-reflection returns that
-    // would otherwise anchor the EMA baseline to the cover-glass distance.
-    if (mm >= 0 && mm < 60) return;
-
-    // Out of range / no target (the 8190/8191 sentinel, -1 timeout, or
-    // beyond 2 m). In geiger mode, ease the breathing back to calm —
-    // otherwise walking out of range froze the tubes at the last (and
-    // therefore most nervous) frequency.
-    if (mm < 0 || mm > 2000) {
+    // Out of range / no target (the 8190/8191 sentinel, -1 timeout, beyond
+    // 2 m, or under 60 mm, which is the cover plate reflecting back when
+    // there's nothing in front of it). In geiger mode, ease the breathing
+    // back to calm — otherwise walking out of range froze the tubes at the
+    // last (and therefore most nervous) frequency.
+    if (mm < 60 || mm > 2000) {
         if (std::strcmp(_appPrefs.config.triggerMode, "geiger") == 0) {
             onGeigerNoTarget();
         }
