@@ -1,8 +1,14 @@
 # MoodWhisperer
 
-An ESP-IDF firmware scaffold for a Sony HT-CT550W front-panel VFD turned
-standalone NTP clock with a twist: it whispers mood-driven motivational
-and demotivational quotes between time/date scenes.
+ESP-IDF firmware for an NTP clock on a 16-character LGL Studio VFD, with
+a twist: when someone walks up, it whispers a mood-driven motivational or
+demotivational quote between the time/date scenes. A VL53L0X distance
+sensor does the noticing, two WS2812 LEDs give the glass a vacuum-tube
+glow, and an RGBW light lights the circuits from above.
+
+It started on a Sony HT-CT550W front panel (PT6315 controller) and moved
+to the LGL glass on 2026-07-29. The Sony driver is still in the drivers
+submodule but nothing uses it.
 
 This is the IDF port of the architecture used by
 [GustavClock](https://github.com/v01dma1n/GustavClock) (Arduino / MAX6921)
@@ -16,71 +22,64 @@ switching between the Arduino and IDF variants should feel familiar.
 
 ## Hardware
 
-| Part              | Role                                           |
-|-------------------|------------------------------------------------|
-| Sony 1-883-796-11 | HT-CT550W/UC2 front panel (11 × 16-seg VFD)    |
-| Princeton PT6315  | VFD controller (44-pin LQFP)                   |
-| ESP32-WROOM       | MCU (38-pin HiLetgo dev board works)           |
+`docs/HARDWARE.md` has the full pin map, the I2C/level-shifter wiring,
+power, and the known gaps in the netlist. Short version:
 
-CN803 wiring (electrical order — **ignore the mirrored silkscreen labels on
-side A**):
+| Part                 | Role                                                  |
+|----------------------|-------------------------------------------------------|
+| ESP32-WROOM          | MCU (38-pin dev board)                                |
+| LGL Studio VFD       | 16-character 5x7 glass with an on-chip ASCII font     |
+| VL53L0X              | Time-of-flight distance sensor (I2C 0x29, 3.3 V)      |
+| DS1307 (HW-111)      | Battery-backed RTC (I2C 0x68, 5 V, via level shifter) |
+| 2x WS2812 clone      | Tube-glow LEDs ("MoodLeds")                           |
+| SM16714P RGBW board  | Accent light, one 3 W LED, in the top light cover     |
+| 4-channel shifter    | I2C 3.3 V <-> 5 V for the DS1307                      |
 
-| Pin | Signal   | ESP32                |
-|-----|----------|----------------------|
-| 1   | E3.3V    | 3V3                  |
-| 3   | DGND     | GND                  |
-| 4   | FL_CLK   | GPIO 18 (VSPI SCK)   |
-| 5   | FL_CS    | GPIO 5  (VSPI SS)    |
-| 6   | FL_DATA  | GPIO 23 (VSPI MOSI)  |
-| 10  | SW4V     | 4 – 5 V supply       |
-| 11  | DGND_FL  | GND                  |
+| GPIO | Role                                                                |
+|------|---------------------------------------------------------------------|
+| 0    | BOOT button: hold 3 s to enter AP / config mode                     |
+| 2    | Built-in blue LED: brief flash on every WiFi/IP event               |
+| 4    | WS2812 data (2 LEDs, warm amber)                                    |
+| 5    | LGL VFD CLK                                                         |
+| 18   | LGL VFD SDI                                                         |
+| 21   | I2C SDA (VL53L0X + DS1307, level shifter LV1)                       |
+| 22   | I2C SCL (100 kHz, level shifter LV2)                                |
+| 23   | LGL VFD CS                                                          |
+| 32   | RGBW accent data (WS2812 timing, bytes R,G,B,W)                     |
 
-Optional add-on hardware (all present on the target PCB):
-
-| Part             | Role                                               |
-|------------------|----------------------------------------------------|
-| VL53L0X          | Time-of-flight distance sensor (I2C, addr 0x29)   |
-| DS1307 (HW-111)  | Battery-backed RTC (I2C, addr 0x68)                |
-| 2× WS2812 clone  | Mood / ambient LEDs ("MoodLeds")                   |
-
-Other GPIO usage:
-
-| GPIO | Role                                                       |
-|------|------------------------------------------------------------|
-| 0    | BOOT button — hold 3 s to enter AP / config mode           |
-| 2    | Built-in blue LED — brief flash on every WiFi/IP event     |
-| 21   | I2C SDA (shared: VL53L0X + DS1307)                         |
-| 22   | I2C SCL (shared: VL53L0X + DS1307, 100 kHz)                |
-| 26   | WS2812 data (2 LEDs, warm amber glow)                      |
-
-SPI settings are 1 MHz, MODE 0, framing is LSB-first (the driver
-pre-reverses each byte so IDF's MSB-first bus can emit PT6315 frames
-correctly).
+The VFD link is bit-banged, no SPI peripheral: bytes go out LSB first,
+data set up with CLK low and latched on the rising edge. The three VFD
+wires are the ones the Sony panel used, so the netlist still calls them
+`FL_CLK` and so on.
 
 ---
 
 ## Project layout
 
 ```
-MoodWhisperer/
+MoodWhispererClock/
 ├── CMakeLists.txt
 ├── sdkconfig.defaults
 ├── partitions/
 │   └── partitions.csv
 ├── components/
 │   ├── esp32_ntp_clock/            # git submodule → ESP32NTPClock2 (the "engine")
-│   │   ├── include/
-│   │   └── src/
-│   └── esp32_ntp_clock_drivers/    # git submodule → ESP32NTPClockDrivers2
-│       ├── include/                # + DispDriverPT6315 for the Sony board
-│       └── src/
-└── main/                           # the MoodWhisperer application
-    ├── main.cpp
-    ├── whisperer_app.{h,cpp}
-    ├── whisperer_preferences.{h,cpp}
-    ├── whisperer_access_point_manager.{h,cpp}
-    ├── vfd_hardware_map.h
-    └── version.h
+│   ├── esp32_ntp_clock_drivers/    # git submodule → ESP32NTPClockDrivers2 (DispDriverLglVfd, DS1307, ...)
+│   ├── esp32_wifi/                 # git submodule → ESP32WiFi2
+│   └── lgl_vfd_studio/             # raw LGL VFD driver (plain directory)
+├── main/                           # the MoodWhisperer application
+│   ├── main.cpp
+│   ├── whisperer_app.{h,cpp}       # app class, scene playlist, trigger modes
+│   ├── whisperer_preferences.{h,cpp}
+│   ├── whisperer_access_point_manager.{h,cpp}
+│   ├── mood_leds.{h,cpp}           # tube LEDs + RGBW accent
+│   ├── quote_manager.{h,cpp}
+│   ├── vl53l0x_driver.{h,cpp}
+│   ├── vfd_hardware_map.h          # every pin the firmware uses
+│   └── version.h
+├── accent_led_bringup/             # standalone bench test for the RGBW board
+├── docs/                           # ARCHITECTURE.md, HARDWARE.md
+└── tools/serial_capture.py         # serial log capture without a TTY
 ```
 
 ---
@@ -98,7 +97,7 @@ Port of ESP32NTPClock2. Same class names, different backends:
 | `SimpleFSM`                  | 5-state switch inside `ClockFsmManager`             |
 | Arduino `SPI` + Arduino SPI  | `driver/spi_master`                                 |
 | `HTTPClient`                 | `esp_http_client`                                   |
-| `RTClib` (DS1307)            | dropped — the ESP32's internal RTC is sufficient    |
+| `RTClib` (DS1307)            | `Ds1307Driver` in the drivers submodule             |
 | `Serial.printf`              | `esp_log` macros behind a runtime level gate        |
 
 Key interfaces, unchanged in shape from the Arduino project:
@@ -117,14 +116,19 @@ WiFi) is internal to the engine and used through those interfaces.
 
 ### 2. Drivers (`components/esp32_ntp_clock_drivers`)
 
-Only one driver is relevant for MoodWhisperer — `DispDriverPT6315`. It
-wraps a lower-level `SonyVfdPt6315` class (the IDF port of the Arduino
-`SonyVFD` library) behind the `IDisplayDriver` interface. Unlike the
-MAX6921, the PT6315 multiplexes internally, so there's no need for a
-high-priority multiplexing task on core 1.
+MoodWhisperer uses two drivers from here:
 
-The 16-segment "Union Jack" glyph table (`sony_vfd_font.cpp`) is ported
-verbatim from the Arduino `SonyVFDFont.h`.
+- `DispDriverLglVfd` puts the raw `components/lgl_vfd_studio/` driver
+  behind `IDisplayDriver`. The glass has an ASCII font ROM, so each cell's
+  frame word is just the character; segment and dot calls degrade to that.
+  The chip multiplexes on its own, so there's no multiplexing task on
+  core 1, and `writeDisplay()` is a single RAM push.
+- `Ds1307Driver` for the RTC. It seeds the system clock at boot when it
+  holds a valid time, and NTP time is written back once per boot.
+
+The PT6315 / Sony driver and its 16-segment font are still in the
+submodule for other clocks and a possible rollback, but `WhispererApp`
+doesn't build them.
 
 ### 3. Application (`main/`)
 
@@ -138,11 +142,14 @@ per concern just like GustavClock:
 - `WhispererApp : BaseNtpClockApp` — owns the display driver, the
   display manager, the mood provider, the quote manager, the scene
   playlist, the VL53L0X distance sensor, the DS1307 RTC, and the
-  MoodLeds instance. Houses the three quote-trigger mode state
-  machines (Classic / Thermal / Geiger).
-- `MoodLeds` — two WS2812 LEDs with seven internal states spanning
-  simple fade-in/out (Classic), three-phase thermal overload ramp,
-  and continuous sine-wave breathing with adaptive frequency (Geiger).
+  MoodLeds instance. Houses the four quote-trigger mode state
+  machines (Classic / Thermal / Geiger / Presence).
+- `MoodLeds` — the two WS2812 tube LEDs, with states for fade-in/out
+  (Classic), the thermal overload ramp and throb, sine-wave breathing
+  (Geiger, Presence), and the tube-like warm-up and cool-down (Presence).
+  It also drives the RGBW accent light, which ignores all of that: 5 %
+  amber at rest, 100 % from the moment a quote is triggered until its
+  scroll ends.
 
 ---
 
@@ -186,17 +193,19 @@ Defined in `whisperer_app.cpp::s_scenePlaylist`. Each entry:
 |--------------------|------------------------------------------------------------|
 | `scene_name`       | label for logs                                             |
 | `format_string`    | strftime() if it looks like one, else snprintf() template  |
-| `animation_type`   | `STATIC_TEXT` / `SLOT_MACHINE` / `MATRIX` / `SCROLLING`    |
-| `duration_ms`      | how long the scene stays up                                |
+| `animation_type`   | `STATIC_TEXT` / `SLOT_MACHINE` / `MATRIX` / `SCROLLING` / `SLIDER` / `SPLIT_FLAP` |
+| `duration_ms`      | how long the scene stays up, reveal animation included     |
 | `isLiveUpdate`     | re-render once per second (seconds ticker)                 |
 | `anim_param_1/2`   | animation-specific timing in ms                            |
 | `getDataValue()`   | returns a float that fills `%f` tokens                     |
 
-The quote scene uses a small trick: its `format_string` points at a
-mutable static buffer, and its `getDataValue()` callback refreshes that
-buffer with the next quote when the scene starts. Because the buffer has
-no `%` specifiers, `snprintf()` just copies it verbatim. No engine
-changes required.
+The time is the point of the clock, so the playlist alternates a 10 s
+time scene with one 4 s scene of something else (three date formats,
+temperature, humidity). About 70 % of a lap shows the time, and you never
+wait more than 4 s for it.
+
+Quotes aren't in the playlist. The trigger modes below put a scrolling
+animation straight on the display and pause the playlist until it ends.
 
 ---
 
@@ -204,7 +213,8 @@ changes required.
 
 The distance sensor and mood LEDs cooperate to trigger and frame quotes.
 The active mode is selected in the captive portal ("Quote Trigger Mode")
-and persisted to NVS.
+and persisted to NVS. Classic is the default; Presence is what the clock
+in its case runs.
 
 ---
 
@@ -273,6 +283,25 @@ frequency.
 
 ---
 
+### Presence
+
+For a view that's normally empty. No baseline: something is either in
+range or it isn't.
+
+- Idle: slow breathing (0.2 Hz) while nothing is within 60–800 mm.
+  Under 60 mm is the cover in front of the sensor and doesn't count.
+- Arrival: three readings in range (about 0.3 s) and the LEDs warm up
+  to full over about 1.5 s.
+- Quote: 1.5 s after arrival, so the person has stopped walking, using
+  the distance at that point for the mood: 100 mm is the gloomiest,
+  800 mm the most upbeat. One quote per visit, at least 30 s apart;
+  inside the 30 s an arrival only lights the LEDs.
+- Leaving: 3 s with nothing in range and the LEDs cool like a filament,
+  a quick drop with a long dim tail, going redder as they fade, then
+  breathe again. If a quote is still scrolling they wait for it.
+
+---
+
 ## Weather
 
 MoodWhisperer can pull current temperature (°F) and relative
@@ -337,11 +366,11 @@ Trigger AP mode at any time by holding the BOOT button (GPIO 0) for
 
 Requirements: ESP-IDF ≥ 5.1.
 
-The `components/esp32_ntp_clock` and `components/esp32_ntp_clock_drivers`
+The `components/esp32_ntp_clock`, `components/esp32_ntp_clock_drivers` and `components/esp32_wifi`
 directories are git submodules. Initialise them after cloning:
 
 ```bash
-git clone --recurse-submodules https://github.com/v01dma1n/MoodWhisperer.git
+git clone --recurse-submodules https://github.com/v01dma1n/MoodWhispererClock.git
 # or, inside an existing clone:
 git submodule update --init
 ```
@@ -350,7 +379,7 @@ Then build and flash:
 
 ```bash
 . $IDF_PATH/export.sh
-cd MoodWhisperer
+cd MoodWhispererClock
 idf.py set-target esp32
 idf.py build
 idf.py -p /dev/ttyUSB0 flash monitor
@@ -362,26 +391,21 @@ portal opens, fill in WiFi + timezone, tap save.
 
 ---
 
-## Outstanding work (inherited from the Sony VFD integration)
+## Outstanding work
 
-Two bit-level unknowns carry over from the Arduino driver and need a
-one-session bit-walk on the bench to lock down:
-
-1. **DIG1 top-row annunciator bits.** The placeholders in
-   `SonyVfdPt6315::annunciatorMap()` for `ANN_AAC_LPCM` ... `ANN_MSTR_HI_RES`
-   are guesses. Walk bit by bit and update.
-2. **Per-digit annunciator bit.** Assumed to be SG17 (bit 0 of byte 2).
-   Verify with e.g. `ANN_NIGHT` and update if wrong.
-
-Neither blocks clock operation — the time/date/quote scenes work without
-any annunciators lit.
+- Mount the ToF sensor in the case and check triggering there: it should
+  answer a person and stay quiet in an empty room.
+- Each distance trigger builds a fresh `QuoteManager`, so the "don't
+  repeat the last few" history never survives and quotes can repeat.
+- Thermal mode ignores out-of-range readings, so someone who leaves past
+  the sensor's range isn't noticed as leaving.
+- Glass supply voltage and the LGL connector aren't documented yet (see
+  `docs/HARDWARE.md`).
 
 Other nice-to-haves:
 
 - A real `MoodProvider` wired to a live signal — barometric pressure
   trend from a BME280 is a natural fit; the interface is one method.
-- Refactor the quote scene hack (mutable buffer as `format_string`) into
-  a first-class `CustomTextSource` scene type in the engine.
 - An `IRtcDriver` interface in `BaseNtpClockApp` so the DS1307 init /
   NTP write-back boilerplate moves out of the app class.
 

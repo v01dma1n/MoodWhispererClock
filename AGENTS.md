@@ -8,8 +8,8 @@ quotes triggered by a presence sensor and two WS2812 "tube glow" LEDs.
 Read these before changing code or wiring, in this order:
 - `docs/ARCHITECTURE.md` — layers, tasks, FSM, trigger flow, where to change what.
 - `docs/HARDWARE.md` — pin map, buses, power, condensed netlist, and the
-  list of known discrepancies. It wins over README.md, which is stale
-  (still describes the Sony panel and a GPIO 26 LED pin).
+  list of known discrepancies. It wins over README.md, which only has the
+  short version.
 - `main/vfd_hardware_map.h` — the pins the firmware actually uses.
 
 Work plan: `FINISH.md` (local-only, git-ignored, may be absent) holds the
@@ -88,7 +88,6 @@ This wipes WiFi credentials — the device will come up in AP mode
   no marketing words, no "comprehensive solution" phrasing.
 
 ## Known issues / in flight
-- README.md still says the mood LEDs are on GPIO 26. They are on GPIO 4.
 - The LGL display connector, glass supply and ESP32 power wiring are not in
   the netlist. See `docs/HARDWARE.md`.
 - Sony PT6315 only (dormant since the LGL swap): DIG1 top-row annunciator

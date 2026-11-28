@@ -17,13 +17,13 @@ confirmed from code or netlist and need a look at the real board.
 | `main/vfd_hardware_map.h` | 2026-07-29 (HEAD) | What the firmware does. |
 | `schematic/from net-list/MoodWhisperer2.net` | 2026-05-01, edited 2026-10-13 | Hand-written ("Manual_Netlist"), not exported from a drawn schematic. Predates the LGL glass and the PIR. Has the level shifter. LED net fixed to GPIO 4 and pin names added on 2026-10-13. See `NETLIST_NOTES.md` next to it. |
 | `schematic/from net-list/MoodWhisperer.net` | 2026-05-01 | Older than `...2.net` (no level shifter). Ignore. |
-| `README.md` hardware tables | older | Still describes the Sony panel and the VL53L0X. Has WS2812 on GPIO 26, which is wrong (it is GPIO 4). |
+| `README.md` hardware tables | 2026-11-28 | Short version of this file, rewritten for the LGL glass. Was Sony-era with WS2812 on GPIO 26 until then. |
 | `schematic/from net-list/MoodWhisperer/` | 2026-05-01 | Unfinished KiCad schematic. Parts placed (ESP32, 6-pin VL53L0X breakout, TXB0304 translator, 2 NeoPixels) but only VL53L0X VIN to 3.3 V and GND wired. Agrees with the netlist where it says anything. |
 
 ## Known discrepancies
 
 1. ~~WS2812 data pin.~~ Resolved 2026-10-13: the owner confirmed GPIO 4.
-   Netlist fixed. README still says 26 and should be corrected.
+   Netlist fixed. README corrected 2026-11-28.
 2. **Display connector.** Netlist J1 is `VFD_CN803`, the Sony connector. The
    glass is now the LGL Studio VFD on the same three GPIOs. No netlist exists
    for the LGL connector. **VERIFY** its pinout and power wiring.
