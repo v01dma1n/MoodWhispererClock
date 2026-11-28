@@ -39,6 +39,39 @@ bool MoodLeds::init(int gpio, int count) {
     return true;
 }
 
+bool MoodLeds::initAccent(int gpio) {
+    led_strip_config_t cfg = {};
+    cfg.strip_gpio_num   = gpio;
+    cfg.max_leds         = 1;
+    cfg.color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_RGBW;  // R,G,B,W on the wire
+    cfg.led_model        = LED_MODEL_WS2812;
+
+    led_strip_rmt_config_t rmt = {};
+    rmt.resolution_hz   = 10 * 1000 * 1000;
+
+    led_strip_handle_t h = nullptr;
+    esp_err_t err = led_strip_new_rmt_device(&cfg, &rmt, &h);
+    if (err != ESP_OK) {
+        LOGERR("MoodLeds: accent init failed: %d", err);
+        return false;
+    }
+    led_strip_clear(h);
+    led_strip_refresh(h);
+    xSemaphoreTake(_mutex, portMAX_DELAY);
+    _accent       = h;
+    _accentLevel  = 0.0f;
+    _accentTarget = ACCENT_IDLE;   // fades up to idle from the first update()
+    xSemaphoreGive(_mutex);
+    LOGINF("MoodLeds: RGBW accent on GPIO %d", gpio);
+    return true;
+}
+
+void MoodLeds::setAccentBoost(bool on) {
+    xSemaphoreTake(_mutex, portMAX_DELAY);
+    _accentTarget = on ? ACCENT_BOOST : ACCENT_IDLE;
+    xSemaphoreGive(_mutex);
+}
+
 void MoodLeds::triggerGlow() {
     xSemaphoreTake(_mutex, portMAX_DELAY);
     if (_state == State::IDLE || _state == State::FADE_OUT) {
@@ -123,6 +156,14 @@ void MoodLeds::update() {
         break;
     }
     if (apply) applyBrightness();
+
+    if (_accent && _accentLevel != _accentTarget) {
+        if (_accentLevel < _accentTarget)
+            _accentLevel = std::min(_accentTarget, _accentLevel + ACCENT_UP_STEP);
+        else
+            _accentLevel = std::max(_accentTarget, _accentLevel - ACCENT_DOWN_STEP);
+        applyAccent();
+    }
     xSemaphoreGive(_mutex);
 }
 
@@ -227,4 +268,12 @@ void MoodLeds::applyBrightness() {
         led_strip_set_pixel(_strip, i, r, g, b);
     }
     led_strip_refresh(_strip);
+}
+
+void MoodLeds::applyAccent() {
+    // Same amber as the tubes, white die off.
+    led_strip_set_pixel_rgbw(_accent, 0, (uint8_t)(GLOW_R * _accentLevel),
+                             (uint8_t)(GLOW_G * _accentLevel),
+                             (uint8_t)(GLOW_B * _accentLevel), 0);
+    led_strip_refresh(_accent);
 }

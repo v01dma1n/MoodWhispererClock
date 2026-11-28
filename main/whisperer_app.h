@@ -8,7 +8,9 @@
 //   * QuoteManager + MoodProvider — picks a mood-appropriate quote.
 //   * VL53L0X distance sensor — triggers quotes on movement; maps
 //     distance to mood (<1 m gloomy, >1 m upbeat).
-//   * MoodLeds — two WS2812 LEDs that glow amber when a quote plays.
+//   * MoodLeds — two WS2812 LEDs that glow amber when a quote plays, plus
+//     the RGBW accent board in the top light cover: 5 % amber, 100 % while
+//     a whisper is coming up or scrolling.
 //
 // Display: was the Sony HT-CT550W PT6315 panel, now an LGL Studio VFD
 // (brighter glass) wired to the same three GPIOs — see vfd_hardware_map.h.

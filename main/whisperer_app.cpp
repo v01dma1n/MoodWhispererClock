@@ -147,7 +147,9 @@ void WhispererApp::setupHardware() {
         }
     }
 
-    _moodLeds.init(MOOD_LED_GPIO, MOOD_LED_COUNT);
+    if (_moodLeds.init(MOOD_LED_GPIO, MOOD_LED_COUNT)) {
+        _moodLeds.initAccent(ACCENT_LED_GPIO);
+    }
 
     _displayManager->begin();
     _display.setBrightness(static_cast<uint8_t>(_appPrefs.config.displayBrightness));
@@ -224,6 +226,14 @@ void WhispererApp::loop() {
         _rtc.writeTime(time(nullptr));
         _rtcSynced = true;
     }
+
+    // Accent light: full while a whisper is on its way or scrolling, idle
+    // otherwise. "On its way" = classic waiting for the tubes, or thermal
+    // overload. Drops back as soon as the scroll ends, not when the tubes do.
+    _moodLeds.setAccentBoost(_pendingQuote ||
+                             (_inQuoteMode && !_fadingOut) ||
+                             _thermalPhase == ThermalPhase::OVERLOAD ||
+                             _thermalPhase == ThermalPhase::VENTING);
 
     // ---- Classic mode: deferred animation start + LED-gated end ----------------
 

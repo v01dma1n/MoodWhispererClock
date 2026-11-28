@@ -59,6 +59,7 @@ GPIO 5 (LGL clock line). Don't hold these in odd states at reset.
 | 21 | I2C SDA | i/o | `SHARED_I2C_SDA` | Level shifter LV1. I2C_NUM_0, 100 kHz. DS1307 and VL53L0X. |
 | 22 | I2C SCL | out | `SHARED_I2C_SCL` | Level shifter LV2. Same bus. |
 | 23 | LGL VFD CS | out | `LGL_VFD_GPIO_CS` | Was Sony FL_DATA wire. |
+| 32 | RGBW accent data | out | `ACCENT_LED_GPIO`, 1 SM16714P | Added 2026-11-28. Own wire to the top light cover, 3.3 V data direct. Not in the netlist. |
 
 Free and untouched by the firmware: everything else, including GPIO 26.
 
@@ -208,6 +209,17 @@ Two WS2812B-compatible LEDs in series on one data wire (`LED_DIN`, then
 `LED_DOUT` from D1 to D2). Driven through the IDF `led_strip` component.
 Software cap `MAX_BRIGHTNESS = 0.5`. Powered from +5 V. Warm amber, imitating
 a tube glow.
+
+### Accent light
+
+SM16714P RGBW breakout (35 x 25 mm, one 3 W 4-in-1 LED) on GPIO 32, mounted
+LED-down in the top light cover (`print3d/Light Cover/`) to light the ESP32.
+WS2812 timing, bytes R, G, B, W, 3.3 V data straight from the GPIO works
+(bench test in `accent_led_bringup/`). `MoodLeds` drives it in the tubes'
+amber, white die off, but not on their brightness curve: `ACCENT_IDLE` 5 %
+of full scale all the time, `ACCENT_BOOST` 100 % from the moment a whisper is
+triggered until its scroll ends. It has no heatsink, so 100 % is only meant
+for those few seconds. Not in the netlist yet.
 
 ## Power
 

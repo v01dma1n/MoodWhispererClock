@@ -11,6 +11,12 @@
 class MoodLeds {
 public:
     bool init(int gpio, int count);
+    // Optional SM16714P RGBW accent board on its own pin. Doesn't follow the
+    // tubes: sits at ACCENT_IDLE and goes to ACCENT_BOOST while a whisper is
+    // coming or showing. Call after init(). False if it didn't come up; the
+    // mood LEDs keep working either way.
+    bool initAccent(int gpio);
+    void setAccentBoost(bool on);   // cheap to call every loop, eases there in update()
 
     // Classic mode
     void triggerGlow();       // start fade-in
@@ -38,6 +44,9 @@ public:
 
 private:
     led_strip_handle_t    _strip = nullptr;
+    led_strip_handle_t    _accent = nullptr;
+    float    _accentLevel  = 0.0f;
+    float    _accentTarget = 0.0f;
     mutable SemaphoreHandle_t _mutex = nullptr;
     int      _count        = 0;
     float    _brightness   = 0.0f;
@@ -63,6 +72,13 @@ private:
     static constexpr float COOL_DECAY        = 0.97f;          // per tick, ~3 s to dark
     static constexpr float COOL_DONE         = 0.01f;
     static constexpr float WARM_RATE         = 0.05f;          // per tick, ~1.5 s to full
+    // Accent levels as a fraction of full scale. It's a 3 W LED with no
+    // heatsink, so 100 % only for the length of a whisper.
+    static constexpr float ACCENT_IDLE       = 0.05f;
+    static constexpr float ACCENT_BOOST      = 1.0f;
+    static constexpr float ACCENT_UP_STEP    = 1.0f / 50.0f;   // idle -> full in ~0.75 s
+    static constexpr float ACCENT_DOWN_STEP  = 1.0f / 100.0f;  // full -> idle in ~1.5 s
 
     void applyBrightness();
+    void applyAccent();
 };

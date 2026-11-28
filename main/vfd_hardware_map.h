@@ -59,6 +59,11 @@ constexpr uint8_t    RTC_I2C_ADDR = 0x68;
 constexpr int MOOD_LED_GPIO  = 4;
 constexpr int MOOD_LED_COUNT = 2;
 
+// Accent light — SM16714P RGBW board (one 3 W 4-in-1 LED) in the top light
+// cover, shining down on the ESP32. Own data wire, WS2812 timing, bytes R,G,B,W.
+// Follows the mood LEDs. Bench-tested on a spare ESP32 2026-11-27.
+constexpr int ACCENT_LED_GPIO = 32;
+
 // Distance change threshold (mm) that triggers a quote.
 constexpr int DISTANCE_CHANGE_THRESHOLD_MM = 300;
 
