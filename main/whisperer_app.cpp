@@ -63,18 +63,23 @@ static float whisperer_timeDataStub() { return UNSET_VALUE; }
 // which only segment displays like the old PT6315 have. The LGL glass
 // has no such bit, so with the flag on the dot just vanished; with it
 // off, '.' renders as its own character cell instead.
+//
+// Time is the point of the clock, so it gets 10 s between every other scene
+// and the rest only 4 s, animation included: about 70 % of a lap shows the
+// time and you never wait more than 4 s for it. The reveals are sped up to
+// leave each value readable for 2 s or more of its 4.
 static const DisplayScene s_scenePlaylist[] = {
     //         "1234567890123456"
     { "Time",  "    %-H:%M:%S", SLIDER,       false, true,  10000,  55,  18, &whisperer_timeDataStub },
-    { "Date",  "   %b %d, %Y",  SPLIT_FLAP,   false, false, 10000,  35,   0, &whisperer_timeDataStub },
+    { "Date",  "   %b %d, %Y",  SPLIT_FLAP,   false, false,  4000,  25,   0, &whisperer_timeDataStub },
     { "Time",  "    %-H:%M:%S", SLIDER,       false, true,  10000,  55,  18, &whisperer_timeDataStub },
-    { "Temp",  "     %.1f F",   MATRIX,       false, false,  7000, 180, 150, &whisperer_getTemperature },
+    { "Temp",  "     %.1f F",   MATRIX,       false, false,  4000, 100, 150, &whisperer_getTemperature },
     { "Time",  "    %-H:%M:%S", SLIDER,       false, true,  10000,  55,  18, &whisperer_timeDataStub },
-    { "Hum",   "     %.0f PCT", MATRIX,       false, false,  7000, 180, 150, &whisperer_getHumidity },
+    { "Hum",   "     %.0f PCT", MATRIX,       false, false,  4000, 100, 150, &whisperer_getHumidity },
     { "Time",  "    %-H:%M:%S", SLIDER,       false, true,  10000,  55,  18, &whisperer_timeDataStub },
-    { "Date",  "   %m/%d/%Y",   SLOT_MACHINE, false, false, 10000, 3000, 40, &whisperer_timeDataStub },
+    { "Date",  "   %m/%d/%Y",   SLOT_MACHINE, false, false,  4000, 1500, 40, &whisperer_timeDataStub },
     { "Time",  "    %-H:%M:%S", SLIDER,       false, true,  10000,  55,  18, &whisperer_timeDataStub },
-    { "Date",  "   %Y-%m-%d",   SLOT_MACHINE, false, false, 10000, 3000, 40, &whisperer_timeDataStub },
+    { "Date",  "   %Y-%m-%d",   SLOT_MACHINE, false, false,  4000, 1500, 40, &whisperer_timeDataStub },
 };
 static const int s_numScenes = sizeof(s_scenePlaylist) / sizeof(DisplayScene);
 
