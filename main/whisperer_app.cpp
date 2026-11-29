@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cctype>
 #include <cstring>
 #include <ctime>
 
@@ -666,10 +667,16 @@ void WhispererApp::formatTime(char* txt, unsigned txt_size,
         std::snprintf(expanded, sizeof(expanded), "%.*s%d%s",
                       prefixLen, format, ti.tm_hour, noPadHour + 3);
         strftime(txt, txt_size, expanded, &ti);
-        return;
+    } else {
+        strftime(txt, txt_size, format, &ti);
     }
 
-    strftime(txt, txt_size, format, &ti);
+    // Uppercase it all ("Nov" -> "NOV"). The split-flap wheel runs in
+    // ASCII order from space, so lowercase letters sit past the whole
+    // uppercase alphabet and took ~2 s to land, against ~1 s for "N".
+    for (char* p = txt; *p; ++p) {
+        *p = static_cast<char>(std::toupper(static_cast<unsigned char>(*p)));
+    }
 }
 
 void WhispererApp::activateAccessPoint() {
