@@ -131,7 +131,11 @@ void QuoteManager::rememberShown(size_t idx) {
 }
 
 const char* QuoteManager::pickQuote() {
-    _lastMood = _mood ? _mood->currentMood() : 0.0f;
+    return pickQuote(_mood ? _mood->currentMood() : 0.0f);
+}
+
+const char* QuoteManager::pickQuote(float mood) {
+    _lastMood = mood;
     if (_lastMood < -1.0f) _lastMood = -1.0f;
     if (_lastMood >  1.0f) _lastMood =  1.0f;
 
@@ -146,11 +150,14 @@ const char* QuoteManager::pickQuote() {
         }
     }
 
-    // If history filter left us empty, relax it.
+    // If history filter left us empty, relax it, but still skip the line
+    // shown last. Some mood bands hold only 10 quotes, the same as the
+    // history, so this does happen.
     if (candidates.empty()) {
+        size_t last = _history[(_historyHead + _historyLen - 1) % _historyLen];
         for (size_t i = 0; i < _numQuotes; ++i) {
             if (_lastMood >= _quotes[i].minMood &&
-                _lastMood <= _quotes[i].maxMood) {
+                _lastMood <= _quotes[i].maxMood && i != last) {
                 candidates.push_back(i);
             }
         }

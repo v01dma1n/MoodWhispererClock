@@ -179,6 +179,11 @@ Other trigger modes (selected in the portal, stored as `triggerMode`):
 - `geiger`: LEDs breathe continuously, frequency tracks
   deviation from an adaptive baseline, 0.2 Hz calm to 5 Hz at 400 mm of
   movement. Quote trigger same as classic.
+- `presence`: no baseline, in range (60-800 mm) or not. LEDs warm up on
+  arrival and stay lit for the whole visit (deliberate, 2026-11-29: it's
+  feedback that the clock has seen you), cool to breathing 3 s after
+  leaving. One quote per visit, mood from the average distance over the
+  first 1.5 s.
 
 `MoodLeds` states: `IDLE`, `FADE_IN`, `LIT`, `FADE_OUT`, `WARN`,
 `OVERLOAD_RAMP`, `OVERLOAD_THROB`, `GEIGER_BREATHE`, advanced by `update()` at

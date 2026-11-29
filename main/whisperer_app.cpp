@@ -421,10 +421,8 @@ void WhispererApp::triggerDistanceQuote(int distanceMm) {
     float mood = moodFromDistance(distanceMm);
     LOGINF("ToF %d mm → mood %.2f → quote", distanceMm, mood);
 
-    _moodProvider = std::make_unique<FixedMoodProvider>(mood);
-    _quotes       = std::make_unique<QuoteManager>(_moodProvider.get(), nullptr, 0, 10);
-
-    const char* q = _quotes->pickQuote();
+    // Same picker every time so its history survives between triggers.
+    const char* q = _quotes->pickQuote(mood);
     if (!q || !*q) return;
     std::strncpy(s_quoteBuffer, q, sizeof(s_quoteBuffer) - 1);
     s_quoteBuffer[sizeof(s_quoteBuffer) - 1] = '\0';
@@ -522,9 +520,7 @@ void WhispererApp::onDistanceReadingGeiger(int mm) {
         _lastStableDistanceMm = mm;
 
         float mood = moodFromDistance(mm);
-        _moodProvider = std::make_unique<FixedMoodProvider>(mood);
-        _quotes       = std::make_unique<QuoteManager>(_moodProvider.get(), nullptr, 0, 10);
-        const char* q = _quotes->pickQuote();
+        const char* q = _quotes->pickQuote(mood);
         if (!q || !*q) return;
         std::strncpy(s_quoteBuffer, q, sizeof(s_quoteBuffer) - 1);
         s_quoteBuffer[sizeof(s_quoteBuffer) - 1] = '\0';
@@ -544,8 +540,12 @@ void WhispererApp::onDistanceReadingGeiger(int mm) {
 
 static constexpr int     PRESENCE_MIN_MM   = 60;    // below this is the cover plate
 static constexpr int     PRESENCE_MAX_MM   = 800;
-static constexpr int     PRESENCE_MOOD_LO  = 100;   // gloomiest
-static constexpr int     PRESENCE_MOOD_HI  = 800;   // most upbeat
+// Mood scale, fitted 2026-11-29 from three averaged visits: leaning in
+// read 407 mm, the usual desk spot 668 mm, standing back 636 mm. Past
+// ~650 mm the sensor behind the glass stops telling distances apart, so
+// in practice this is close = gloomy, normal = upbeat, neutral between.
+static constexpr int     PRESENCE_MOOD_LO  = 350;   // gloomiest
+static constexpr int     PRESENCE_MOOD_HI  = 700;   // most upbeat
 static constexpr int     PRESENCE_HITS     = 3;     // ~0.3 s, rides out strays
 static constexpr int64_t PRESENCE_GONE_MS  = 3000;
 static constexpr int64_t PRESENCE_SETTLE_MS = 1500; // let them walk up first
@@ -573,26 +573,39 @@ void WhispererApp::onDistanceReadingPresence(int mm) {
         _presenceHere      = true;
         _presenceArrivedMs = nowMs;
         _presenceQuoteDue  = true;
+        _presenceSumMm     = mm;
+        _presenceSamples   = 1;
+        _presenceMinMm     = mm;
+        _presenceMaxMm     = mm;
         LOGINF("Presence: arrived at %d mm", mm);
+        // LEDs stay lit for the whole visit, not just the quote. Deliberate
+        // (2026-11-29): it tells the person the clock has seen them.
         _moodLeds.warmUp();
         return;
     }
 
-    // Quote once they've been around a bit, using where they are now.
-    if (!_presenceQuoteDue || nowMs - _presenceArrivedMs < PRESENCE_SETTLE_MS) return;
+    if (!_presenceQuoteDue) return;
+    _presenceSumMm += mm;
+    _presenceSamples++;
+    if (mm < _presenceMinMm) _presenceMinMm = mm;
+    if (mm > _presenceMaxMm) _presenceMaxMm = mm;
+
+    // Quote once they've been around a bit, using the average distance
+    // over the settle window (about 15 readings).
+    if (nowMs - _presenceArrivedMs < PRESENCE_SETTLE_MS) return;
     _presenceQuoteDue = false;
+    const int avgMm = _presenceSumMm / _presenceSamples;
 
     if (_inQuoteMode) return;
     if (_lastQuoteTriggerMs > 0 && nowMs - _lastQuoteTriggerMs < QUOTE_COOLDOWN_MS) {
-        LOGINF("Presence: quoted recently, LEDs only");
+        LOGINF("Presence: quoted recently, LEDs only (avg %d mm, %d-%d)",
+               avgMm, _presenceMinMm, _presenceMaxMm);
         return;
     }
 
-    float t = (float)(mm - PRESENCE_MOOD_LO) / (PRESENCE_MOOD_HI - PRESENCE_MOOD_LO);
+    float t = (float)(avgMm - PRESENCE_MOOD_LO) / (PRESENCE_MOOD_HI - PRESENCE_MOOD_LO);
     float mood = std::max(-1.0f, std::min(1.0f, 2.0f * t - 1.0f));
-    _moodProvider = std::make_unique<FixedMoodProvider>(mood);
-    _quotes       = std::make_unique<QuoteManager>(_moodProvider.get(), nullptr, 0, 10);
-    const char* q = _quotes->pickQuote();
+    const char* q = _quotes->pickQuote(mood);
     if (!q || !*q) return;
     std::strncpy(s_quoteBuffer, q, sizeof(s_quoteBuffer) - 1);
     s_quoteBuffer[sizeof(s_quoteBuffer) - 1] = '\0';
@@ -602,7 +615,8 @@ void WhispererApp::onDistanceReadingPresence(int mm) {
     _displayManager->setAnimation(
         std::make_unique<ScrollingTextAnimation>(s_quoteBuffer, 250, false));
     _inQuoteMode = true;
-    LOGINF("Presence: quote at %d mm (mood %.2f)", mm, mood);
+    LOGINF("Presence: quote at avg %d mm (%d readings, %d-%d) mood %.2f",
+           avgMm, _presenceSamples, _presenceMinMm, _presenceMaxMm, mood);
 }
 
 // Maps distance in mm to mood in [-1.0, +1.0].

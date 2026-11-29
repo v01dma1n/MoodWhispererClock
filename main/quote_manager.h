@@ -72,6 +72,11 @@ public:
     // falls back to a neutral quote if none match the current mood.
     const char* pickQuote();
 
+    // Same, but for a mood the caller already has (the distance triggers).
+    // Use this instead of building a new QuoteManager per trigger: a new one
+    // starts with an empty history, so lines could repeat back-to-back.
+    const char* pickQuote(float mood);
+
     // Accessor for the mood currently being used, exposed so the scene
     // playlist can log it / show a mood indicator scene.
     float lastMood() const { return _lastMood; }

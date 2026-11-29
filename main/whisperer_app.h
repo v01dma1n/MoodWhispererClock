@@ -114,6 +114,12 @@ private:
     int64_t _presenceLastSeenMs = 0;
     int64_t _presenceArrivedMs  = 0;
     bool    _presenceQuoteDue   = false; // waiting for them to settle
+    // In-range readings since arrival, averaged for the quote's mood. One
+    // reading swings by a few hundred mm on a person sitting still.
+    int     _presenceSumMm      = 0;
+    int     _presenceSamples    = 0;
+    int     _presenceMinMm      = 0;
+    int     _presenceMaxMm      = 0;
 
     void refreshMoodProvider();
     void onDistanceReading(int mm);

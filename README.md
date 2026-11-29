@@ -292,13 +292,19 @@ range or it isn't.
   Under 60 mm is the cover in front of the sensor and doesn't count.
 - Arrival: three readings in range (about 0.3 s) and the LEDs warm up
   to full over about 1.5 s.
-- Quote: 1.5 s after arrival, so the person has stopped walking, using
-  the distance at that point for the mood: 100 mm is the gloomiest,
-  800 mm the most upbeat. One quote per visit, at least 30 s apart;
+- Quote: 1.5 s after arrival, so the person has stopped walking. The
+  mood comes from the average distance over those 1.5 s (a single
+  reading jumps a few hundred mm): 350 mm or closer is the gloomiest,
+  700 mm or further the most upbeat. Measured at the desk, leaning in
+  reads about 400 mm and the usual spot about 650 mm; beyond that the
+  sensor behind the glass doesn't separate distances well. One quote per visit, at least 30 s apart;
   inside the 30 s an arrival only lights the LEDs.
 - Leaving: 3 s with nothing in range and the LEDs cool like a filament,
   a quick drop with a long dim tail, going redder as they fade, then
   breathe again. If a quote is still scrolling they wait for it.
+- The LEDs stay lit for the whole visit, not only during the quote. This
+  is deliberate (decided 2026-11-29): it's the clock's way of saying it
+  has seen you.
 
 ---
 
