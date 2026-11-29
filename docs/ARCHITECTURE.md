@@ -183,7 +183,7 @@ Other trigger modes (selected in the portal, stored as `triggerMode`):
   arrival and stay lit for the whole visit (deliberate, 2026-11-29: it's
   feedback that the clock has seen you), cool to breathing 3 s after
   leaving. One quote per visit, mood from the average distance over the
-  first 1.5 s.
+  first 0.8 s.
 
 `MoodLeds` states: `IDLE`, `FADE_IN`, `LIT`, `FADE_OUT`, `WARN`,
 `OVERLOAD_RAMP`, `OVERLOAD_THROB`, `GEIGER_BREATHE`, advanced by `update()` at

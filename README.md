@@ -292,8 +292,8 @@ range or it isn't.
   Under 60 mm is the cover in front of the sensor and doesn't count.
 - Arrival: three readings in range (about 0.3 s) and the LEDs warm up
   to full over about 1.5 s.
-- Quote: 1.5 s after arrival, so the person has stopped walking. The
-  mood comes from the average distance over those 1.5 s (a single
+- Quote: 0.8 s after arrival, so the person has stopped walking. The
+  mood comes from the average distance over those 0.8 s (a single
   reading jumps a few hundred mm): 350 mm or closer is the gloomiest,
   700 mm or further the most upbeat. Measured at the desk, leaning in
   reads about 400 mm and the usual spot about 650 mm; beyond that the

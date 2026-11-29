@@ -548,7 +548,7 @@ static constexpr int     PRESENCE_MOOD_LO  = 350;   // gloomiest
 static constexpr int     PRESENCE_MOOD_HI  = 700;   // most upbeat
 static constexpr int     PRESENCE_HITS     = 3;     // ~0.3 s, rides out strays
 static constexpr int64_t PRESENCE_GONE_MS  = 3000;
-static constexpr int64_t PRESENCE_SETTLE_MS = 1500; // let them walk up first
+static constexpr int64_t PRESENCE_SETTLE_MS = 800;  // let them walk up first; 1.5 s felt slow
 
 void WhispererApp::onDistanceReadingPresence(int mm) {
     if (!_geigerRunning) return;   // not in RUNNING_NORMAL yet
@@ -591,7 +591,7 @@ void WhispererApp::onDistanceReadingPresence(int mm) {
     if (mm > _presenceMaxMm) _presenceMaxMm = mm;
 
     // Quote once they've been around a bit, using the average distance
-    // over the settle window (about 15 readings).
+    // over the settle window (about 8 readings).
     if (nowMs - _presenceArrivedMs < PRESENCE_SETTLE_MS) return;
     _presenceQuoteDue = false;
     const int avgMm = _presenceSumMm / _presenceSamples;
