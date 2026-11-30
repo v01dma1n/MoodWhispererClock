@@ -51,6 +51,12 @@ The default form pulses EN (hard reset) and captures the boot. Use
 within 10 s are a double reset and force AP mode, so back-to-back
 captures with reset will land you in the portal.
 
+--no-reset isn't reliable on this board: opening the port often resets
+it anyway. A capture started right after `idf.py flash` (which resets
+too) is then a double reset. Wait 10–15 s after flashing before opening
+the port. If a flash fails with "No serial data received", reseat the
+USB cable before anything else.
+
 Then read `/tmp/vfdw_monitor.log` and look for:
 - Compile errors — fix and rebuild.
 - `Guru Meditation Error` — parse the `---` decoded backtrace lines, match

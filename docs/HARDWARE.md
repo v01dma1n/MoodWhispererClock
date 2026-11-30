@@ -278,5 +278,6 @@ completed sheet.
 | Pipe system: mount, bend, raiser, bend, holder | `print3d/*V29*`, `print3d/ToF Mount/tof_periscope.scad` |
 | Ø15 pipe, Ø12 socket, Ø11.76 spigot, 10 mm deep, Ø5 wire bore | `tof_periscope.scad` header |
 | LGL display mount plate and spacer | `print3d/*LGL*V32*` |
-| Top light cover | `print3d/*Top Ligth Cover*` |
+| Top light cover, original (V36, one 5 mm LED) | `print3d/*Top Ligth Cover*` |
+| Top light cover for the RGBW board: V36 outside, 4 mm deeper toward the glass, no wire notch (wires go to the back) | `print3d/Light Cover/rgb_light_cover.scad` |
 | Keyhole cover plate scan (24 x 41.1 mm, holes 29 mm apart) | `print3d/Keyhole Plates - Scan.*` |

@@ -334,9 +334,13 @@ Scenes added to the playlist:
 | Temp  | `%.1f F` | `72.3 F`  |
 | Hum   | `%.0f PCT` | `65 PCT` |
 
-The fetch blocks AppTask for up to 5 s (the HTTP timeout). DisplayTask
-runs independently on Core 1 so the display continues updating during
-the fetch.
+The boot fetch runs on AppTask, which also redraws the seconds, but WiFi
+is up then so it takes well under a second. The hourly fetch runs on the
+NTP resync task and doesn't touch the display at all. Nothing is fetched
+while WiFi is down: that used to sit ~14 s in DNS every 15 minutes, which
+froze the seconds and blanked the weather until a reset (fixed 2026-11-29).
+A failed fetch hides the weather scenes until the next good one, on
+purpose: no data beats an old reading.
 
 ---
 
@@ -403,8 +407,6 @@ portal opens, fill in WiFi + timezone, tap save.
 
 - Mount the ToF sensor in the case and check triggering there: it should
   answer a person and stay quiet in an empty room.
-- Each distance trigger builds a fresh `QuoteManager`, so the "don't
-  repeat the last few" history never survives and quotes can repeat.
 - Thermal mode ignores out-of-range readings, so someone who leaves past
   the sensor's range isn't noticed as leaving.
 - Glass supply voltage and the LGL connector aren't documented yet (see

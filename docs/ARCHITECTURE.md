@@ -87,7 +87,7 @@ the default event loop, then starts `AppTask` on core 0 and returns.
 
 | Task | Core | Prio | Stack | Does |
 |---|---|---|---|---|
-| AppTask | 0 | 5 | 12288 | `setup()`, then `loop()`: FSM, AP-button check, weather poll, RTC write-back, quote sequencing. Blocks on WiFi/NTP/HTTP. |
+| AppTask | 0 | 5 | 12288 | `setup()`, then `loop()`: FSM, scenes, AP-button check, boot weather fetch, RTC write-back, quote sequencing. Blocks on WiFi/NTP at boot. Hourly resync and weather run on their own task. |
 | DisplayTask | 1 | 6 | 4096 | `DisplayManager::update()` and `MoodLeds::update()` at 50 Hz. Keeps the glass and LEDs alive while AppTask blocks. |
 | DistanceTask | 1 | 4 | 4096 | `pollDistance()` (VL53L0X, about 10 Hz). |
 | RefreshTask | 1 | 10 | 4096 | Only for multiplexed drivers (MAX6921). Not started now. |
@@ -149,14 +149,22 @@ else. The Sony PT6315 path is intact for rollback.
 
 ## Quote and mood system
 
-`QuoteManager::pickQuote()` picks uniformly from quotes whose `(minMood,
-maxMood)` window overlaps `MoodProvider::currentMood()`, avoiding the last 10
-picks. Mood bands: demotivational below -0.33, neutral to +0.33, motivational
-above. The mood source is a portal setting: `random` or `fixed` (slider).
+One `QuoteManager` lives for the whole run (built in
+`refreshMoodProvider()`), so its history survives between whispers.
+`pickQuote(mood)` picks uniformly from quotes whose `(minMood, maxMood)`
+window holds the mood, avoiding the last 10 picks; if a band is too small
+for that, it still skips the line shown last. `pickQuote()` with no
+argument uses `MoodProvider::currentMood()`. Mood bands: demotivational
+below -0.33, neutral to +0.33, motivational above.
 
-The distance sensor also derives mood from range
-(`moodFromDistance`: under 500 mm gloomy, over 1500 mm upbeat) when a
-quote triggers.
+Where the mood comes from:
+- `presence`: average distance over the 0.8 s settle window, 350 mm or
+  closer -1, 700 mm or further +1 (fitted 2026-11-29; past ~650 mm the
+  sensor behind the glass doesn't separate distances).
+- `classic` / `geiger`: `moodFromDistance` (under 500 mm -1, over 1500 mm
+  +1), which mostly reads gloomy given the 800 mm presence range.
+- `thermal` and the boot pick: the mood source, a portal setting, `random`
+  or `fixed` (slider).
 
 ## Trigger flow (classic mode)
 
@@ -205,7 +213,10 @@ save.
 
 Portal: open AP `mood-whisperer` at 192.168.4.1, every DNS query redirected
 to the AP so phones pop the captive sheet. Dark monospace page, no external
-assets.
+assets. Meanwhile the glass repeats "SETUP MODE - JOIN WIFI mood-whisperer"
+until a phone joins, then "OPEN 192.168.4.1 IN BROWSER" until the save
+reboots (`apBannerStart()` in `esp32_ntp_clock`, called from
+`activateAccessPoint()`).
 
 ## Weather
 
