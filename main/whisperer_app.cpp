@@ -11,6 +11,7 @@
 #include "esp_wifi.h"
 #include "sntp_client.h"
 #include "weather_manager.h"
+#include "ap_banner.h"
 
 #include <algorithm>
 #include <cmath>
@@ -697,11 +698,7 @@ void WhispererApp::onConnectWindow() {
 
 void WhispererApp::activateAccessPoint() {
     _apManagerConcrete.setup(APP_HOST_NAME);
-
-    char waiting[64];
-    snprintf(waiting, sizeof(waiting), "SETUP MODE - JOIN %s", APP_HOST_NAME);
-
-    _displayManager->setAnimation(
-        std::make_unique<ScrollingTextAnimation>(waiting, 180, false));
+    // Join / open-address banner, repeating until the save reboots us.
+    apBannerStart(*_displayManager, APP_HOST_NAME);
     _apManagerConcrete.runBlockingLoop();
 }
