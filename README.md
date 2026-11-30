@@ -322,8 +322,10 @@ Configure in the portal:
   or `Warsaw,PL`. Spaces are fine; the firmware URL-encodes them.
 
 Once both fields are set, the firmware fetches weather once on the first
-RUNNING\_NORMAL loop tick, then every 10 minutes. Until the first
-successful fetch the temperature and humidity scenes show `---`.
+RUNNING\_NORMAL loop tick, while WiFi is still up, then once an hour in
+the NTP resync window (WiFi is dropped in between). With the idle drop
+turned off in the portal it polls every 15 minutes instead. Until the
+first successful fetch the temperature and humidity scenes show `---`.
 
 Scenes added to the playlist:
 

@@ -209,10 +209,16 @@ assets.
 
 ## Weather
 
-`WeatherManager::update()` runs from `AppTask::loop()`, gated on
-`isOkToRunScenes()` and a 15-minute interval. Blocks AppTask up to 5 s per
-fetch. Uses OpenWeatherMap, temperature in Fahrenheit. (The README says 10
-minutes. The header, `FETCH_INTERVAL_MS`, says 15 and is right.)
+`WeatherManager::update()` is gated on `isOkToRunScenes()` and a 15-minute
+interval (`FETCH_INTERVAL_MS`), and only called while WiFi is associated:
+- from `AppTask::loop()` on the first RUNNING_NORMAL pass, before the FSM
+  drops WiFi, and on every pass if `wifiDisconnectIdle` is off;
+- from `WhispererApp::onConnectWindow()`, on the resync task, once an hour.
+
+Until 2026-11-29 it polled from the loop regardless, so with WiFi down each
+15-minute fetch sat ~14 s in DNS (seconds froze on the display) and the
+failure blanked the weather scenes until a reset. Uses OpenWeatherMap,
+temperature in Fahrenheit.
 
 ## Time
 

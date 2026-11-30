@@ -56,6 +56,9 @@ public:
 
     bool isOkToRunScenes() const override;
     bool hasRtcTime()     const override { return _rtcAvailable; }
+    // Hourly, on the NTP resync task while WiFi is briefly up: the weather
+    // fetch lives here (see loop() for why it can't poll on its own).
+    void onConnectWindow() override;
 
     // --- IWeatherClock -----------------------------------------------------
     const char* getOwmApiKey() const override { return _appPrefs.config.owmApiKey; }
@@ -131,4 +134,5 @@ private:
     static float moodFromDistance(int mm);
 
     int64_t _apTriggerHeldSinceUs = 0;
+    bool    _bootWeatherDone      = false;   // first fetch, before WiFi drops
 };

@@ -223,9 +223,18 @@ void WhispererApp::loop() {
         }
     }
 
-    // Weather polling — WeatherManager gates on isOkToRunScenes() and
-    // its own 15-minute interval.
-    _weatherManager.update();
+    // Weather, only while associated. With the WiFi idle drop on (the
+    // default) that's the boot pass here, before the FSM drops WiFi, and
+    // then onConnectWindow() once an hour. Polling from here with WiFi down
+    // used to sit ~14 s in DNS every 15 min, freezing the seconds, and the
+    // failed fetch blanked the weather scenes until a reset.
+    // WeatherManager still gates on isOkToRunScenes() and its 15 min interval.
+    wifi_ap_record_t ap;
+    const bool staUp = esp_wifi_sta_get_ap_info(&ap) == ESP_OK;
+    if (staUp && (!wifiDisconnectIdle() || !_bootWeatherDone)) {
+        if (isOkToRunScenes()) _bootWeatherDone = true;
+        _weatherManager.update();
+    }
 
     // Write NTP time back to DS1307 once on first sync.
     if (_rtcPresent && !_rtcSynced && timeAvail) {
@@ -677,6 +686,13 @@ void WhispererApp::formatTime(char* txt, unsigned txt_size,
     for (char* p = txt; *p; ++p) {
         *p = static_cast<char>(std::toupper(static_cast<unsigned char>(*p)));
     }
+}
+
+void WhispererApp::onConnectWindow() {
+    // Resync task, WiFi up. The app loop reads the result through
+    // getWeatherData() without a lock; the worst a torn copy of the 12-byte
+    // struct can do is pair an old temperature with a new humidity once.
+    _weatherManager.update();
 }
 
 void WhispererApp::activateAccessPoint() {
